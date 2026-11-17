@@ -121,7 +121,11 @@ class StripeCheckoutTest extends TestCase
         $mock->shouldReceive('userHasActiveSubscription')->once()->andReturn(false);
         $mock->shouldReceive('createSubscriptionCheckoutSession')
             ->once()
-            ->with(Mockery::on(fn ($u) => $u->id === $user->id), Mockery::on(fn ($p) => $p->id === $package->id))
+            ->with(
+                Mockery::on(fn ($u) => $u->id === $user->id),
+                Mockery::on(fn ($p) => $p->id === $package->id),
+                null
+            )
             ->andReturn($session);
 
         $response = $this->actingAs($user)->postJson('/stripe/checkout', [
@@ -331,9 +335,10 @@ class StripeCheckoutTest extends TestCase
         $mock->shouldReceive('userHasActiveSubscription')->once()->andReturn(false);
         $mock->shouldReceive('createSubscriptionCheckoutSession')
             ->once()
-            ->withArgs(function ($u, $p) use ($package) {
+            ->withArgs(function ($u, $p, $coupon = null) use ($package) {
                 return $p->stripe_price_id === 'price_authoritative'
-                    && $p->id === $package->id;
+                    && $p->id === $package->id
+                    && $coupon === null;
             })
             ->andReturn($session);
 

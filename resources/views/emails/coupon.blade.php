@@ -73,25 +73,23 @@
     </div>
 
     <div class="content">
-        <p>Hello <strong>{{ $coupon->user->name }}</strong>,</p>
+        <p>Hello <strong>{{ $coupon->user->full_name ?: $coupon->user->name }}</strong>,</p>
 
         @if ($story)
             <p>Congratulations on the amazing impact your community story <strong>"{{ $story->title }}"</strong> has
                 made! 🎉</p>
+            <p>Your contribution is inspiring others and gaining great attention in the Story Vault community.</p>
+            <p>As a token of appreciation, we are excited to offer you a special discount coupon that you can use to publish
+                your story on additional platforms and reach an even wider audience.</p>
         @else
-            <p>Congratulations on your amazing community story! 🎉</p>
+            <p>You've received a special Story Vault discount coupon as a thank-you for being part of our community.</p>
         @endif
-
-        <p>Your contribution is inspiring others and gaining great attention in the Story Vault community.</p>
-
-        <p>As a token of appreciation, we are excited to offer you a special discount coupon that you can use to publish
-            your story on additional platforms and reach an even wider audience.</p>
 
         <div class="coupon-box">
             <h3>Your Discount Coupon</h3>
             <div class="coupon-code">{{ $coupon->code }}</div>
             <div class="discount">{{ $coupon->discount }}% OFF</div>
-            <p><small>Use this coupon during checkout to unlock your publishing discount</small></p>
+            <p><small>Use this coupon during subscription or publish checkout. It can only be redeemed on your account.</small></p>
         </div>
 
         <p>We're proud to support your journey and can't wait to see your story make an even greater difference. If

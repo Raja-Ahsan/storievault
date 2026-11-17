@@ -76,7 +76,8 @@ class PackageDiscountCheckoutTest extends TestCase
                 Mockery::on(fn ($u) => $u->id === $user->id),
                 Mockery::on(fn (Package $p) => $p->id === $package->id
                     && $p->shouldApplyDiscountAtCheckout()
-                    && $p->display_price_cents === 1520)
+                    && $p->display_price_cents === 1520),
+                null
             )
             ->andReturn($session);
         $this->app->instance(StripeCheckoutService::class, $checkout);
@@ -88,9 +89,8 @@ class PackageDiscountCheckoutTest extends TestCase
         $response = $this->actingAs($user)->postJson('/stripe/checkout', [
             'package_id' => $package->id,
             'mode' => 'subscription',
-            // Client must never control discount/price:
+            // Client must never control package price / Stripe amount:
             'amount' => 1,
-            'discount_code' => 'HACK',
         ]);
 
         $response->assertOk()->assertJson([

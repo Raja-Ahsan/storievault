@@ -174,10 +174,15 @@ Route::post('/stripe/payment-intent', [StripeController::class, 'createPaymentIn
 
 Route::middleware('auth')->group(function () {
     Route::post('/stripe/checkout', [StripeController::class, 'createCheckoutSession'])->name('stripe.checkout');
+    Route::post('/stripe/subscription/quote', [StripeController::class, 'subscriptionQuote'])->name('stripe.subscription.quote');
+    Route::post('/stripe/subscription/payment-element', [StripeController::class, 'createSubscriptionPaymentElement'])
+        ->name('stripe.subscription.payment-element');
     Route::get('/stripe/success', [StripeController::class, 'success'])->name('stripe.success');
     Route::get('/stripe/cancel', [StripeController::class, 'cancel'])->name('stripe.cancel');
     Route::get('/stripe/publish-success', [StripeController::class, 'publishSuccess'])->name('stripe.publish.success');
     Route::get('/stripe/publish-cancel', [StripeController::class, 'publishCancel'])->name('stripe.publish.cancel');
+    Route::post('/validate-discount-code', [\App\Http\Controllers\Admin\CouponController::class, 'validateDiscountCode'])
+        ->name('coupons.validate');
 });
 
 Route::middleware(['auth', 'subscription'])->group(function () {

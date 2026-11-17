@@ -6,6 +6,7 @@ use App\Models\Package;
 use App\Models\StripeEvent;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\CouponService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -124,6 +125,13 @@ class StripeWebhookController extends Controller
                 'quantity' => 1,
             ]
         );
+
+        $localCode = $session->metadata->local_coupon_code
+            ?? $session->metadata->discount_code
+            ?? '';
+        if ($localCode !== '') {
+            app(CouponService::class)->markUsed($localCode, (int) $user->id);
+        }
     }
 
     protected function syncSubscription(object $sub): void
@@ -161,6 +169,15 @@ class StripeWebhookController extends Controller
                 'cancel_at_period_end' => (bool) ($sub->cancel_at_period_end ?? false),
             ]
         );
+
+        if (in_array($sub->status, ['active', 'trialing'], true)) {
+            $localCode = $sub->metadata->local_coupon_code
+                ?? $sub->metadata->discount_code
+                ?? '';
+            if ($localCode !== '') {
+                app(CouponService::class)->markUsed($localCode, (int) $userId);
+            }
+        }
     }
 
     protected function handleSubscriptionDeleted(object $sub): void

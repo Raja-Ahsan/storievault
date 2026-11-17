@@ -2,24 +2,14 @@ import React, { useState, useEffect } from "react";
 import Layout from "@/Layouts/Layout";
 import { Head, usePage, router } from "@inertiajs/react";
 import { Icons } from "@/utils/icons";
-import {
-    useStripe,
-    useElements,
-    CardElement,
-    Elements,
-} from "@stripe/react-stripe-js";
-import { loadStripe } from "@stripe/stripe-js";
-import CheckoutForm from "@/Components/CheckoutForm";
+import SubscriptionCheckoutModal from "@/Components/SubscriptionCheckoutModal";
 
 const Packages = ({ packages = [], inviteMode = false, invitePackage = null }) => {
     const { auth, stripe_key: stripeKeyFromServer } = usePage().props;
     const publishableKey = stripeKeyFromServer || import.meta.env.VITE_STRIPE_KEY;
     const [selectedPackageId, setSelectedPackageId] = useState(null);
     const [showModal, setShowModal] = useState(false);
-    const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("card");
     const [isAuthLoading, setIsAuthLoading] = useState(false);
-    const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
-    const [checkoutError, setCheckoutError] = useState(null);
     const [activeTab, setActiveTab] = useState('monthly'); // Add tab state
 
     // Invite link: open the free/private package checkout modal automatically after login
@@ -76,111 +66,6 @@ const Packages = ({ packages = [], inviteMode = false, invitePackage = null }) =
         }
     }, [auth.user]);
 
-    const handleCheckoutRedirect = async (pkg) => {
-        if (isCheckoutLoading) {
-            return;
-        }
-
-        setCheckoutError(null);
-        setIsCheckoutLoading(true);
-
-        try {
-          let csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content");
-          if (!csrfToken) {
-            csrfToken = window.csrfToken;
-            if (!csrfToken) {
-              setCheckoutError("Your session could not be verified. Please refresh the page and try again.");
-              return;
-            }
-          }
-
-          const response = await fetch("/stripe/checkout", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: {
-              "Content-Type": "application/json",
-              "X-CSRF-TOKEN": csrfToken,
-              "Accept": "application/json",
-            },
-            body: JSON.stringify({
-              package_id: pkg.id,
-              mode: "subscription",
-            }),
-          });
-
-          let data = {};
-          try {
-            data = await response.json();
-          } catch (_) {
-            data = {};
-          }
-
-          const friendly =
-            data?.error ||
-            "We couldn't start checkout right now. Please try again.";
-
-          if (response.status === 401) {
-            setCheckoutError("Please log in to continue with your subscription.");
-            router.visit(route('login'));
-            return;
-          }
-
-          if (response.status === 419) {
-            setCheckoutError("Your session has expired. Refreshing…");
-            sessionStorage.setItem('retryPackage', JSON.stringify({ id: pkg.id }));
-            setTimeout(() => window.location.reload(), 1000);
-            return;
-          }
-
-          if (response.status === 409) {
-            setCheckoutError(friendly);
-            return;
-          }
-
-          if (!response.ok) {
-            setCheckoutError(friendly);
-            return;
-          }
-
-          if (data.free && data.redirect) {
-            window.location.href = data.redirect;
-            return;
-          }
-
-          if (data.url) {
-            window.location.href = data.url;
-            return;
-          }
-
-          // Fallback for older responses: redirect via Stripe.js using the
-          // server-provided publishable key (same account as STRIPE_SECRET).
-          if (data.id) {
-            if (!publishableKey || String(publishableKey).includes('${')) {
-              setCheckoutError("Stripe is not configured correctly. Please contact support.");
-              return;
-            }
-            const stripe = await loadStripe(publishableKey);
-            if (!stripe) {
-              setCheckoutError("We couldn't start checkout right now. Please try again.");
-              return;
-            }
-            const { error } = await stripe.redirectToCheckout({ sessionId: data.id });
-            if (error) {
-              setCheckoutError("Your payment could not be completed. Please try again.");
-            }
-            return;
-          }
-
-          setCheckoutError("We couldn't start checkout right now. Please try again.");
-        } catch (error) {
-          console.error("Checkout error:", error);
-          setCheckoutError("We couldn't start checkout right now. Please try again.");
-        } finally {
-          setIsCheckoutLoading(false);
-        }
-      };     
-
-
     const handleGetStarted = (packageId) => {
         // Check if user is authenticated
         if (!auth.user) {
@@ -202,208 +87,11 @@ const Packages = ({ packages = [], inviteMode = false, invitePackage = null }) =
     };
 
     const closeModal = () => {
-        if (isCheckoutLoading) {
-            return;
-        }
         setShowModal(false);
         setSelectedPackageId(null);
-        setSelectedPaymentMethod("card");
-        setCheckoutError(null);
     };
 
-    const PaymentModal = () => {
-        if (!showModal || !selectedPackageId || !auth.user) return null;
-
-        const selectedPackage = packages.find(
-            (pkg) => pkg.id === selectedPackageId,
-        );
-
-        const handleOverlayClick = (e) => {
-            if (e.target === e.currentTarget) {
-                closeModal();
-            }
-        };
-
-        return (
-            <div
-                className="modal-overlay"
-                style={modalOverlayStyle}
-                onClick={handleOverlayClick}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="modal-title"
-            >
-                <div className="modal-content" style={modalContentStyle}>
-                    <div className="modal-header" style={modalHeaderStyle}>
-                        <h3 id="modal-title">Complete Your Subscription</h3>
-                        <button
-                            onClick={closeModal}
-                            style={closeButtonStyle}
-                            className="close-button"
-                            aria-label="Close modal"
-                        >
-                            ×
-                        </button>
-                    </div>
-
-                    <div className="modal-body" style={modalBodyStyle}>
-                        {/* Package Summary */}
-                        <div
-                            className="package-summary"
-                            style={packageSummaryStyle}
-                        >
-                            <h4>{selectedPackage?.name}</h4>
-                            <p className="price">
-                                {selectedPackage?.discount_active ? (
-                                    <>
-                                        <span style={{ textDecoration: 'line-through', opacity: 0.65, marginRight: 8 }}>
-                                            ${((selectedPackage.price_cents || 0) / 100).toFixed(2)}
-                                        </span>
-                                        <strong>
-                                            ${((selectedPackage.display_price_cents ?? selectedPackage.price_cents) / 100).toFixed(2)}
-                                        </strong>
-                                    </>
-                                ) : (
-                                    selectedPackage?.price_cents
-                                        ? `$${(selectedPackage.price_cents / 100).toFixed(2)}`
-                                        : "Free"
-                                )}
-                                {selectedPackage?.interval &&
-                                    ` / ${selectedPackage.interval}`}
-                            </p>
-                            {selectedPackage?.discount_badge && (
-                                <span className="badge bg-danger">{selectedPackage.discount_badge}</span>
-                            )}
-                            {selectedPackage?.renewal_note && (
-                                <p className="small text-muted mb-0 mt-1">{selectedPackage.renewal_note}</p>
-                            )}
-                        </div>
-
-                        {/* Payment Method Selection */}
-                        <div
-                            className="payment-methods"
-                            style={paymentMethodsStyle}
-                        >
-                            <h5
-                                style={{
-                                    marginBottom: "16px",
-                                    color: "#495057",
-                                }}
-                            >
-                                Choose Payment Method
-                            </h5>
-
-                            <div
-                                className="payment-option"
-                                style={{
-                                    ...paymentOptionStyle,
-                                    borderColor:
-                                        selectedPaymentMethod === "card"
-                                            ? "#007bff"
-                                            : "#e9ecef",
-                                    backgroundColor:
-                                        selectedPaymentMethod === "card"
-                                            ? "#f8f9ff"
-                                            : "white",
-                                }}
-                                onClick={() => setSelectedPaymentMethod("card")}
-                            >
-                                <input
-                                    type="radio"
-                                    id="card"
-                                    name="paymentMethod"
-                                    value="card"
-                                    checked={selectedPaymentMethod === "card"}
-                                    onChange={(e) =>
-                                        setSelectedPaymentMethod(e.target.value)
-                                    }
-                                    style={{ margin: 0 }}
-                                />
-                                <label htmlFor="card" style={paymentLabelStyle}>
-                                    <Icons.CreditCard
-                                        style={paymentIconStyle}
-                                    />
-                                    Stripe Payment
-                                </label>
-                            </div>
-                        </div>
-
-                        {selectedPaymentMethod === "card" && (
-                            <>
-                                {checkoutError && (
-                                    <div
-                                        role="alert"
-                                        style={{
-                                            background: "#fef2f2",
-                                            border: "1px solid #fecaca",
-                                            color: "#991b1b",
-                                            borderRadius: "8px",
-                                            padding: "12px 14px",
-                                            marginBottom: "16px",
-                                            fontSize: "14px",
-                                            lineHeight: 1.45,
-                                        }}
-                                    >
-                                        {checkoutError}
-                                    </div>
-                                )}
-                                <button
-                                    className="btn btn-primary w-100"
-                                    onClick={() => handleCheckoutRedirect(selectedPackage)}
-                                    disabled={isAuthLoading || isCheckoutLoading || !auth.user || !auth.user.id}
-                                >
-                                    {isCheckoutLoading ? (
-                                        <>
-                                            <i className="fas fa-spinner fa-spin me-2"></i>
-                                            Preparing secure checkout…
-                                        </>
-                                    ) : isAuthLoading ? (
-                                        <>
-                                            <i className="fas fa-spinner fa-spin me-2"></i>
-                                            Loading...
-                                        </>
-                                    ) : !auth.user || !auth.user.id ? (
-                                        "Authentication Required"
-                                    ) : (
-                                        "Proceed to Stripe"
-                                    )}
-                                </button>
-                            </>
-                        )}
-
-                        {selectedPaymentMethod === "paypal" && (
-                            <div
-                                className="payment-form"
-                                style={paymentFormStyle}
-                            >
-                                <p className="mb-10">
-                                    PayPal will be available soon.
-                                </p>
-                                <button className="btn btn-secondary" disabled>
-                                    Coming Soon
-                                </button>
-                            </div>
-                        )}
-
-                        {selectedPaymentMethod === "bank" && (
-                            <div
-                                className="payment-form"
-                                style={paymentFormStyle}
-                            >
-                                <p>
-                                    Bank transfer details will be sent to your
-                                    email.
-                                </p>
-                                <button className="btn btn-secondary" disabled>
-                                    Coming Soon
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </div>
-        );
-    };
+    const selectedPackage = packages.find((pkg) => pkg.id === selectedPackageId) || null;
 
     // Filter packages by active tab (invite mode shows the invited package as-is)
     const filteredPackages = inviteMode
@@ -498,36 +186,8 @@ const Packages = ({ packages = [], inviteMode = false, invitePackage = null }) =
         <Layout headerClass="inner-header">
             <Head title="Packages" />
 
-            {/* Modal Styles */}
             <style>
                 {`
-          @keyframes modalSlideIn {
-            from {
-              opacity: 0;
-              transform: translateY(-20px) scale(0.95);
-            }
-            to {
-              opacity: 1;
-              transform: translateY(0) scale(1);
-            }
-          }
-
-          .payment-option:hover {
-            border-color: #007bff !important;
-            background-color: #f8f9ff !important;
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(0, 123, 255, 0.15);
-          }
-          
-          .payment-option {
-            transition: all 0.2s ease;
-          }
-          
-          .close-button:hover {
-            background-color: #e9ecef !important;
-            color: #495057 !important;
-          }
-
           /* Package Tabs Styles */
           .package-tabs-wrapper {
             margin-bottom: 30px;
@@ -912,124 +572,16 @@ const Packages = ({ packages = [], inviteMode = false, invitePackage = null }) =
                 </div>
             </section>
 
-            {/* Payment Modal */}
-            <PaymentModal />
+            <SubscriptionCheckoutModal
+                open={showModal && !!selectedPackage && !!auth.user}
+                pkg={selectedPackage}
+                authUser={auth.user}
+                publishableKey={publishableKey}
+                isAuthLoading={isAuthLoading}
+                onClose={closeModal}
+            />
         </Layout>
     );
-};
-
-// Modal Styles
-const modalOverlayStyle = {
-    position: "fixed",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 1000,
-    backdropFilter: "blur(2px)",
-};
-
-const modalContentStyle = {
-    backgroundColor: "white",
-    borderRadius: "12px",
-    width: "90%",
-    maxWidth: "550px",
-    maxHeight: "90vh",
-    overflow: "auto",
-    boxShadow: "0 10px 40px rgba(0, 0, 0, 0.3)",
-    animation: "modalSlideIn 0.3s ease-out",
-};
-
-const modalHeaderStyle = {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: "24px 24px 20px 24px",
-    borderBottom: "1px solid #e1e5e9",
-    backgroundColor: "#f8f9fa",
-    borderTopLeftRadius: "12px",
-    borderTopRightRadius: "12px",
-};
-
-const closeButtonStyle = {
-    background: "none",
-    border: "none",
-    fontSize: "28px",
-    cursor: "pointer",
-    color: "#6c757d",
-    width: "32px",
-    height: "32px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: "50%",
-    transition: "all 0.2s ease",
-    ":hover": {
-        backgroundColor: "#e9ecef",
-        color: "#495057",
-    },
-};
-
-const modalBodyStyle = {
-    padding: "24px",
-};
-
-const packageSummaryStyle = {
-    textAlign: "center",
-    marginBottom: "24px",
-    padding: "20px",
-    backgroundColor: "#f8f9fa",
-    borderRadius: "8px",
-    border: "1px solid #e9ecef",
-};
-
-const paymentMethodsStyle = {
-    marginBottom: "24px",
-};
-
-const paymentOptionStyle = {
-    display: "flex",
-    alignItems: "center",
-    marginBottom: "12px",
-    padding: "16px",
-    border: "2px solid #e9ecef",
-    borderRadius: "8px",
-    cursor: "pointer",
-    transition: "all 0.2s ease",
-    ":hover": {
-        borderColor: "#007bff",
-        backgroundColor: "#f8f9ff",
-    },
-};
-
-const paymentLabelStyle = {
-    display: "flex",
-    alignItems: "center",
-    marginLeft: "12px",
-    cursor: "pointer",
-    flex: 1,
-    fontSize: "16px",
-    fontWeight: "500",
-    color: "#495057",
-};
-
-const paymentIconStyle = {
-    marginRight: "12px",
-    width: "24px",
-    height: "24px",
-    color: "#6c757d",
-};
-
-const paymentFormStyle = {
-    textAlign: "center",
-    padding: "24px",
-    backgroundColor: "#f8f9fa",
-    borderRadius: "8px",
-    border: "1px solid #e9ecef",
 };
 
 export default Packages;

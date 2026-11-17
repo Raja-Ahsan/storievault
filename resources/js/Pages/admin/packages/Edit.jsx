@@ -44,8 +44,8 @@ const Edit = ({ package: pkg, flash }) => {
       }
     })(),
     stripe_price_id: pkg.stripe_price_id || '',
-    words_limit: pkg.words_limit || '',
-    stories_limit: pkg.stories_limit || '',
+    words_limit: pkg.words_limit ?? '',
+    stories_limit: pkg.stories_limit ?? '',
     is_active: pkg.is_active ? '1' : '0',
     discount_enabled: !!pkg.discount_enabled,
     discount_type: pkg.discount_type || '',
@@ -133,15 +133,14 @@ const Edit = ({ package: pkg, flash }) => {
       newErrors.interval = 'Please select a valid interval';
     }
 
-    // words_limit / stories_limit are optional (many packages have null)
-    if (data.words_limit !== '' && data.words_limit !== null && data.words_limit !== undefined
-      && (isNaN(data.words_limit) || data.words_limit < 0)) {
-      newErrors.words_limit = 'Words limit must be a valid number';
+    if (data.words_limit === '' || data.words_limit === null || data.words_limit === undefined
+      || isNaN(data.words_limit) || Number(data.words_limit) < 0) {
+      newErrors.words_limit = 'Daily word limit is required (use 0 for none)';
     }
 
-    if (data.stories_limit !== '' && data.stories_limit !== null && data.stories_limit !== undefined
-      && (isNaN(data.stories_limit) || data.stories_limit < 0)) {
-      newErrors.stories_limit = 'Stories limit must be a valid number';
+    if (data.stories_limit === '' || data.stories_limit === null || data.stories_limit === undefined
+      || isNaN(data.stories_limit) || Number(data.stories_limit) < 0) {
+      newErrors.stories_limit = 'Monthly story limit is required (use 0 for none)';
     }
 
     if (data.discount_enabled) {
@@ -403,21 +402,25 @@ const Edit = ({ package: pkg, flash }) => {
                     {/* Removed validationErrors.stripe_price_id */}
                   </CCol>
                 </CRow>
-                {/* <CRow className="mb-3">
+                <CRow className="mb-3">
                   <CCol md={6}>
-                    <CFormLabel htmlFor="name">
-                      Words Limit
+                    <CFormLabel htmlFor="words_limit">
+                      Daily Word Limit *
                     </CFormLabel>
                     <CFormInput
                       id="words_limit"
                       type="number"
+                      min="0"
                       value={data.words_limit}
                       onChange={(e) =>
                         setData("words_limit", e.target.value)
                       }
                       invalid={!!errors.words_limit}
-                      placeholder="Enter words limit"
+                      placeholder="e.g. 300"
                     />
+                    <small className="text-muted">
+                      Maximum words a subscriber can write per day. Use 0 for none.
+                    </small>
                     {errors.words_limit && (
                       <div className="text-danger">
                         {errors.words_limit}
@@ -426,26 +429,30 @@ const Edit = ({ package: pkg, flash }) => {
                   </CCol>
 
                   <CCol md={6}>
-                    <CFormLabel htmlFor="name">
-                      Strories Limit
+                    <CFormLabel htmlFor="stories_limit">
+                      Monthly Story Limit *
                     </CFormLabel>
                     <CFormInput
                       id="stories_limit"
                       type="number"
+                      min="0"
                       value={data.stories_limit}
                       onChange={(e) =>
                         setData("stories_limit", e.target.value)
                       }
                       invalid={!!errors.stories_limit}
-                      placeholder="Enter stories limit"
+                      placeholder="e.g. 5"
                     />
+                    <small className="text-muted">
+                      Maximum community stories a subscriber can submit per month. Use 0 for none.
+                    </small>
                     {errors.stories_limit && (
                       <div className="text-danger">
                         {errors.stories_limit}
                       </div>
                     )}
                   </CCol>
-                </CRow> */}
+                </CRow>
                 <CRow className="mb-3">
                   <CCol md={12}>
                     <CFormLabel htmlFor="features">Features</CFormLabel>

@@ -125,8 +125,12 @@ const Create = ({ flash }) => {
             newErrors.features = "At least one feature is required";
         }
 
-        if (!data.words_limit || isNaN(data.words_limit) || data.words_limit <= 0) {
-            newErrors.words_limit = "Valid words limit is required";
+        if (data.words_limit === "" || data.words_limit === null || isNaN(data.words_limit) || Number(data.words_limit) < 0) {
+            newErrors.words_limit = "Daily word limit is required (use 0 for none)";
+        }
+
+        if (data.stories_limit === "" || data.stories_limit === null || isNaN(data.stories_limit) || Number(data.stories_limit) < 0) {
+            newErrors.stories_limit = "Monthly story limit is required (use 0 for none)";
         }
 
         return Object.keys(newErrors).length === 0;
@@ -134,23 +138,17 @@ const Create = ({ flash }) => {
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        
-        // Validate form before submission
-        // if (!validateForm()) {
-        //     Swal.fire({
-        //         icon: 'error',
-        //         title: 'Validation Error!',
-        //         text: 'Please check your input and try again.',
-        //         confirmButtonColor: themeColors.primary,
-        //         background: '#fff',
-        //         customClass: {
-        //             popup: 'swal2-custom-popup',
-        //             title: 'swal2-custom-title',
-        //             content: 'swal2-custom-content'
-        //         }
-        //     });
-        //     return;
-        // }
+
+        if (!validateForm()) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Validation Error!',
+                text: 'Please set package name, price, interval, features, and both usage limits.',
+                confirmButtonColor: themeColors.primary,
+                background: '#fff',
+            });
+            return;
+        }
 
         // Show loading state
         Swal.fire({
@@ -171,6 +169,8 @@ const Create = ({ flash }) => {
             discount_enabled: !!form.discount_enabled,
             discount_starts_at: form.discount_starts_at || null,
             discount_ends_at: form.discount_ends_at || null,
+            words_limit: Number(form.words_limit),
+            stories_limit: Number(form.stories_limit),
         }));
 
         post(route("admin-dashboard.packages.store"), {
@@ -444,23 +444,25 @@ const Create = ({ flash }) => {
                                         )}
                                     </CCol>
                                 </CRow>
-                                {/* <CRow className="mb-3">
+                                <CRow className="mb-3">
                                     <CCol md={6}>
-                                        <CFormLabel htmlFor="name">
-                                            Words Limit
+                                        <CFormLabel htmlFor="words_limit">
+                                            Daily Word Limit *
                                         </CFormLabel>
                                         <CFormInput
                                             id="words_limit"
                                             type="number"
+                                            min="0"
                                             value={data.words_limit}
                                             onChange={(e) =>
                                                 setData("words_limit", e.target.value)
                                             }
-                                            invalid={
-                                                !!errors.words_limit
-                                            }
-                                            placeholder="Enter words limit"
+                                            invalid={!!errors.words_limit}
+                                            placeholder="e.g. 300"
                                         />
+                                        <small className="text-muted">
+                                            Maximum words a subscriber can write per day. Use 0 for none.
+                                        </small>
                                         {errors.words_limit && (
                                             <div className="text-danger">
                                                 {errors.words_limit}
@@ -469,29 +471,30 @@ const Create = ({ flash }) => {
                                     </CCol>
 
                                     <CCol md={6}>
-                                        <CFormLabel htmlFor="name">
-                                            Strories Limit
+                                        <CFormLabel htmlFor="stories_limit">
+                                            Monthly Story Limit *
                                         </CFormLabel>
                                         <CFormInput
                                             id="stories_limit"
                                             type="number"
+                                            min="0"
                                             value={data.stories_limit}
                                             onChange={(e) =>
                                                 setData("stories_limit", e.target.value)
                                             }
-                                            invalid={
-                                                !!errors.stories_limit
-                                            }
-                                            placeholder="Enter stories limit"
+                                            invalid={!!errors.stories_limit}
+                                            placeholder="e.g. 5"
                                         />
+                                        <small className="text-muted">
+                                            Maximum community stories a subscriber can submit per month. Use 0 for none.
+                                        </small>
                                         {errors.stories_limit && (
                                             <div className="text-danger">
                                                 {errors.stories_limit}
                                             </div>
                                         )}
                                     </CCol>
-                                </CRow> */}
-                                
+                                </CRow>
 
                                 <CRow className="mb-3">
                                     <CCol md={12}>

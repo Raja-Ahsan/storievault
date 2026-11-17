@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Head, useForm, Link } from "@inertiajs/react";
 import DashboardLayout from "../../../Layouts/DashboardLayout";
 import { Icons } from "../../../utils/icons";
@@ -12,57 +12,58 @@ import {
     CForm,
     CFormInput,
     CFormLabel,
-    CFormTextarea,
     CRow,
-    CFormSelect,
-    CAlert,
     CInputGroup,
     CInputGroupText,
-    CBadge,
     CFormCheck,
+    CPagination,
+    CPaginationItem,
 } from "@coreui/react";
 
-// Define theme colors
 const themeColors = {
     primary: '#FEA257',
     secondary: '#74989E',
 };
 
-const Create = ({ users, flash }) => {
+const PER_PAGE = 25;
+
+const displayName = (user) => user.full_name || user.name || 'Unnamed user';
+
+const Create = ({ users = [], flash }) => {
     const { data, setData, post, processing, errors, reset } = useForm({
         code: "",
-        discount_type: "percentage", // fixed to percentage only
+        discount_type: "percentage",
         discount_value: "",
-        usage_limit: "",
-        expires_at: "",
-        is_active: true, // Always active by default
-        description: "",
-        users: [], // selected users
+        users: [],
     });
 
-    // Handle flash messages with SweetAlert
+    const [search, setSearch] = useState("");
+    const [page, setPage] = useState(1);
+
     useEffect(() => {
         if (flash?.success) {
             Swal.fire({
                 icon: 'success',
-                title: flash.success,
-                showConfirmButton: false,
-                timer: 1500,
+                title: 'Coupons processed',
+                text: flash.success,
                 confirmButtonColor: themeColors.primary,
                 background: '#fff',
-                customClass: {
-                    popup: 'swal2-custom-popup',
-                    title: 'swal2-custom-title',
-                    content: 'swal2-custom-content'
-                }
             });
         }
-    }, [flash?.success]);
+        if (flash?.error) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Attention needed',
+                text: flash.error,
+                confirmButtonColor: themeColors.primary,
+                background: '#fff',
+            });
+        }
+    }, [flash?.success, flash?.error]);
 
-    // Warn user about unsaved changes
     useEffect(() => {
         const handleBeforeUnload = (e) => {
-            if (data.code || data.discount_value || data.description) {
+            if (data.code || data.discount_value || data.users.length) {
                 e.preventDefault();
                 e.returnValue = '';
             }
@@ -72,118 +73,130 @@ const Create = ({ users, flash }) => {
         return () => window.removeEventListener('beforeunload', handleBeforeUnload);
     }, [data]);
 
-    const validateForm = () => {
-        const newErrors = {};
+    const filteredUsers = useMemo(() => {
+        const term = search.trim().toLowerCase();
+        if (!term) {
+            return users;
+        }
 
+        return users.filter((user) => {
+            const haystack = [
+                displayName(user),
+                user.name,
+                user.full_name,
+                user.email,
+            ]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+
+            return haystack.includes(term);
+        });
+    }, [users, search]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredUsers.length / PER_PAGE));
+
+    useEffect(() => {
+        setPage(1);
+    }, [search]);
+
+    useEffect(() => {
+        if (page > totalPages) {
+            setPage(totalPages);
+        }
+    }, [page, totalPages]);
+
+    const pagedUsers = useMemo(() => {
+        const start = (page - 1) * PER_PAGE;
+        return filteredUsers.slice(start, start + PER_PAGE);
+    }, [filteredUsers, page]);
+
+    const validateForm = () => {
         if (!data.code || data.code.trim() === "") {
-            newErrors.code = "Coupon code is required";
+            return false;
         }
 
         if (!data.discount_value || isNaN(data.discount_value) || data.discount_value <= 0) {
-            newErrors.discount_value = "Valid discount value is required";
+            return false;
         }
 
         if (data.discount_value > 100 || data.discount_value < 0) {
-            newErrors.discount_value = "Percentage must be between 0 and 100";
+            return false;
         }
 
         if (data.users.length === 0) {
-            newErrors.users = "Please select at least one user";
+            return false;
         }
 
-        return Object.keys(newErrors).length === 0;
+        return true;
     };
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        
-        // Validate form before submission
+
         if (!validateForm()) {
             Swal.fire({
                 icon: 'error',
                 title: 'Validation Error!',
-                text: 'Please check your input and try again.',
+                text: 'Please check your input and select at least one customer.',
                 confirmButtonColor: themeColors.primary,
                 background: '#fff',
-                customClass: {
-                    popup: 'swal2-custom-popup',
-                    title: 'swal2-custom-title',
-                    content: 'swal2-custom-content'
-                }
             });
             return;
         }
 
-        // Show loading state
+        if (processing) {
+            return;
+        }
+
         Swal.fire({
-            title: 'Creating coupon...',
+            title: 'Creating coupons...',
             allowOutsideClick: false,
             didOpen: () => {
                 Swal.showLoading();
             }
         });
 
-        // Update the form data with formatted data
         setData("code", data.code.trim().toUpperCase());
-        // is_active is always true, no need to set it
 
         post(route("admin-dashboard.coupons.store"), {
             preserveScroll: true,
             onSuccess: () => {
                 reset();
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Coupons created successfully!',
-                    text: 'Unique coupon codes have been generated for each selected user.',
-                    showConfirmButton: false,
-                    timer: 1500,
-                    confirmButtonColor: themeColors.primary,
-                    background: '#fff',
-                    customClass: {
-                        popup: 'swal2-custom-popup',
-                        title: 'swal2-custom-title',
-                        content: 'swal2-custom-content'
-                    }
-                });
+                setSearch('');
+                setPage(1);
+                // Flash success/error is shown via the flash useEffect above.
             },
-            onError: (errors) => {
-                // Show specific error messages
+            onError: (formErrors) => {
                 let errorMessage = 'Please check your input.';
-                if (errors.code) errorMessage = errors.code;
-                else if (errors.discount_value) errorMessage = errors.discount_value;
-                else if (errors.users) errorMessage = errors.users;
-                
+                if (formErrors.code) errorMessage = formErrors.code;
+                else if (formErrors.discount_value) errorMessage = formErrors.discount_value;
+                else if (formErrors.users) errorMessage = formErrors.users;
+                else if (formErrors.error) errorMessage = formErrors.error;
+
                 Swal.fire({
                     icon: 'error',
                     title: 'Error creating coupon!',
                     text: errorMessage,
-                    showConfirmButton: true,
                     confirmButtonColor: themeColors.primary,
                     background: '#fff',
-                    customClass: {
-                        popup: 'swal2-custom-popup',
-                        title: 'swal2-custom-title',
-                        content: 'swal2-custom-content'
-                    }
                 });
             },
         });
     };
 
-    // Removed discountTypeOptions since we only support percentage
-
-    // Removed statusOptions since coupons are always active by default
-
     const handleUserSelection = (userId, isChecked) => {
         if (isChecked) {
-            setData("users", [...data.users, userId]);
+            if (!data.users.includes(userId)) {
+                setData("users", [...data.users, userId]);
+            }
         } else {
-            setData("users", data.users.filter(id => id !== userId));
+            setData("users", data.users.filter((id) => id !== userId));
         }
     };
 
     const selectAllUsers = () => {
-        setData("users", users.map(user => user.id));
+        setData("users", filteredUsers.map((user) => user.id));
     };
 
     const deselectAllUsers = () => {
@@ -193,13 +206,11 @@ const Create = ({ users, flash }) => {
     const generateCouponCode = () => {
         const prefixes = ['SAVE', 'DISCOUNT', 'OFFER', 'DEAL', 'PROMO', 'SPECIAL'];
         const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
-        const randomNumber = Math.floor(Math.random() * 9999) + 1000; // 4-digit number
-        const randomSuffix = Math.random().toString(36).substring(2, 5).toUpperCase(); // 3 random letters
-        const generatedCode = `${randomPrefix}${randomNumber}${randomSuffix}`;
-        setData("code", generatedCode);
+        const randomNumber = Math.floor(Math.random() * 9999) + 1000;
+        const randomSuffix = Math.random().toString(36).substring(2, 5).toUpperCase();
+        setData("code", `${randomPrefix}${randomNumber}${randomSuffix}`);
     };
 
-    // Auto-generate coupon code on component mount
     useEffect(() => {
         if (!data.code) {
             generateCouponCode();
@@ -214,12 +225,8 @@ const Create = ({ users, flash }) => {
                     <CCard className="mb-4">
                         <CCardHeader className="d-flex justify-content-between align-items-center">
                             <div className="d-flex align-items-center">
-                                <Link
-                                    href={route("admin-dashboard.coupons.index")}
-                                >
-                                   <CButton
-                                        className="me-2 arrow-redirect-btn"
-                                    >
+                                <Link href={route("admin-dashboard.coupons.index")}>
+                                    <CButton className="me-2 arrow-redirect-btn">
                                         <Icons.ArrowLeft />
                                     </CButton>
                                 </Link>
@@ -254,12 +261,10 @@ const Create = ({ users, flash }) => {
                                             </CButton>
                                         </CInputGroup>
                                         <small className="text-muted">
-                                            Base coupon code is auto-generated. Each selected user will receive a unique code (e.g., SAVE1234_1, SAVE1234_2).
+                                            Base code is auto-generated. Each selected user gets a unique code (e.g. SAVE1234_U42).
                                         </small>
                                         {errors.code && (
-                                            <div className="text-danger">
-                                                {errors.code}
-                                            </div>
+                                            <div className="text-danger">{errors.code}</div>
                                         )}
                                     </CCol>
 
@@ -278,7 +283,7 @@ const Create = ({ users, flash }) => {
                                                 }
                                                 invalid={!!errors.discount_value}
                                                 placeholder="20"
-                                                min="0"
+                                                min="1"
                                                 max="100"
                                                 step="1"
                                             />
@@ -287,87 +292,34 @@ const Create = ({ users, flash }) => {
                                             Enter percentage (e.g., 20 for 20% discount)
                                         </small>
                                         {errors.discount_value && (
-                                            <div className="text-danger">
-                                                {errors.discount_value}
-                                            </div>
+                                            <div className="text-danger">{errors.discount_value}</div>
                                         )}
                                     </CCol>
-
                                 </CRow>
-
-
-                                {/* <CRow className="mb-3">
-                                    <CCol md={6}>
-                                        <CFormLabel htmlFor="usage_limit">
-                                            Usage Limit
-                                        </CFormLabel>
-                                        <CFormInput
-                                            id="usage_limit"
-                                            type="number"
-                                            value={data.usage_limit}
-                                            onChange={(e) =>
-                                                setData("usage_limit", e.target.value)
-                                            }
-                                            placeholder="Leave empty for unlimited"
-                                            min="1"
-                                        />
-                                        <small className="text-muted">
-                                            Maximum number of times this coupon can be used
-                                        </small>
-                                    </CCol>
-
-                                    <CCol md={6}>
-                                        <CFormLabel htmlFor="expires_at">
-                                            Expiry Date
-                                        </CFormLabel>
-                                        <CFormInput
-                                            id="expires_at"
-                                            type="datetime-local"
-                                            value={data.expires_at}
-                                            onChange={(e) =>
-                                                setData("expires_at", e.target.value)
-                                            }
-                                        />
-                                        <small className="text-muted">
-                                            Leave empty for no expiry
-                                        </small>
-                                    </CCol>
-                                </CRow> */}
-
-                                {/* <CRow className="mb-3">
-                                    <CCol md={12}>
-                                        <CFormLabel htmlFor="description">
-                                            Description
-                                        </CFormLabel>
-                                        <CFormTextarea
-                                            id="description"
-                                            value={data.description}
-                                            onChange={(e) =>
-                                                setData("description", e.target.value)
-                                            }
-                                            placeholder="Enter coupon description (optional)"
-                                            rows={3}
-                                        />
-                                        <small className="text-muted">
-                                            Optional description for the coupon
-                                        </small>
-                                    </CCol>
-                                </CRow> */}
 
                                 <CRow className="mb-3">
                                     <CCol md={12}>
                                         <CFormLabel>
-                                            Select Users to Send Coupons *
+                                            Select Customers to Send Coupons *
                                         </CFormLabel>
-                                        <div className="d-flex gap-2 mb-2">
+                                        <CFormInput
+                                            className="mb-2"
+                                            type="search"
+                                            value={search}
+                                            onChange={(e) => setSearch(e.target.value)}
+                                            placeholder="Search by name or email..."
+                                            aria-label="Search customers"
+                                        />
+                                        <div className="d-flex flex-wrap gap-2 mb-2 align-items-center">
                                             <CButton
                                                 color="success"
                                                 size="sm"
                                                 variant="outline"
                                                 onClick={selectAllUsers}
                                                 type="button"
+                                                disabled={filteredUsers.length === 0}
                                             >
-                                                Select All
+                                                Select All{search.trim() ? ' Filtered' : ''}
                                             </CButton>
                                             <CButton
                                                 color="secondary"
@@ -378,37 +330,63 @@ const Create = ({ users, flash }) => {
                                             >
                                                 Deselect All
                                             </CButton>
+                                            <small className="text-muted">
+                                                {data.users.length} selected · {filteredUsers.length} shown · {users.length} total
+                                            </small>
                                         </div>
-                                        <div className="border rounded p-3" style={{ maxHeight: '300px', overflowY: 'auto' }}>
-                                            {users.map((user) => (
-                                                <div key={user.id} className="mb-2">
-                                                    <CFormCheck
-                                                        id={`user-${user.id}`}
-                                                        label={
-                                                            <div className="d-flex justify-content-between align-items-center w-100">
+                                        <div
+                                            className="border rounded p-3"
+                                            style={{ maxHeight: '360px', overflowY: 'auto' }}
+                                        >
+                                            {pagedUsers.length === 0 ? (
+                                                <div className="text-muted">No customers match your search.</div>
+                                            ) : (
+                                                pagedUsers.map((user) => (
+                                                    <div key={user.id} className="mb-2 pb-2 border-bottom">
+                                                        <CFormCheck
+                                                            id={`user-${user.id}`}
+                                                            label={
                                                                 <div>
-                                                                    <strong>{user.name}</strong>
+                                                                    <strong>{displayName(user)}</strong>
                                                                     <br />
                                                                     <small className="text-muted">{user.email}</small>
                                                                 </div>
-                                                                <CBadge color="info" className="ms-2">
-                                                                    {user.stories_count} featured stories
-                                                                </CBadge>
-                                                            </div>
-                                                        }
-                                                        checked={data.users.includes(user.id)}
-                                                        onChange={(e) => handleUserSelection(user.id, e.target.checked)}
-                                                    />
-                                                </div>
-                                            ))}
+                                                            }
+                                                            checked={data.users.includes(user.id)}
+                                                            onChange={(e) =>
+                                                                handleUserSelection(user.id, e.target.checked)
+                                                            }
+                                                        />
+                                                    </div>
+                                                ))
+                                            )}
                                         </div>
+                                        {totalPages > 1 && (
+                                            <CPagination className="mt-2" aria-label="Customer pages">
+                                                <CPaginationItem
+                                                    disabled={page <= 1}
+                                                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                                    style={{ cursor: page <= 1 ? 'default' : 'pointer' }}
+                                                >
+                                                    Previous
+                                                </CPaginationItem>
+                                                <CPaginationItem active>
+                                                    {page} / {totalPages}
+                                                </CPaginationItem>
+                                                <CPaginationItem
+                                                    disabled={page >= totalPages}
+                                                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                                                    style={{ cursor: page >= totalPages ? 'default' : 'pointer' }}
+                                                >
+                                                    Next
+                                                </CPaginationItem>
+                                            </CPagination>
+                                        )}
                                         {errors.users && (
-                                            <div className="text-danger">
-                                                {errors.users}
-                                            </div>
+                                            <div className="text-danger">{errors.users}</div>
                                         )}
                                         <small className="text-muted d-block mt-2">
-                                            Only users with featured stories are shown. Selected users will receive the coupon via email.
+                                            All registered customer accounts are listed. Each selected user receives a unique coupon by email for subscription or publish checkout.
                                         </small>
                                     </CCol>
                                 </CRow>
@@ -428,13 +406,8 @@ const Create = ({ users, flash }) => {
                                                 ? "Creating..."
                                                 : "Create Coupon & Send to Users"}
                                         </CButton>
-                                        <Link
-                                            href={route("admin-dashboard.coupons.index")}
-                                        >
-                                            <CButton
-                                                color="secondary"
-                                                variant="outline"
-                                            >
+                                        <Link href={route("admin-dashboard.coupons.index")}>
+                                            <CButton color="secondary" variant="outline">
                                                 Cancel
                                             </CButton>
                                         </Link>

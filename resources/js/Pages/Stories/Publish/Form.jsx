@@ -316,10 +316,12 @@ const Form = ({ prefill, story, package: packageData, ratings = [] }) => {
     setDiscountError('');
 
     try {
-      const response = await fetch('/api/validate-discount-code', {
+      const response = await fetch('/validate-discount-code', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
+          'Accept': 'application/json',
           'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
         },
         body: JSON.stringify({ code: discountCode })
