@@ -2,6 +2,8 @@ import { Head } from '@inertiajs/react';
 import { useEffect } from 'react';
 import markup from './Lp/markup.html?raw';
 import { initLpPage } from './Lp/main';
+import '@/assets/lp/fonts.css';
+import '@/assets/lp/styles.css';
 
 const BODY_CLASSES = [
     'bg-vault-950',
@@ -13,22 +15,6 @@ const BODY_CLASSES = [
     'pb-20',
     'md:pb-0',
 ];
-
-function loadStylesheet(href) {
-    if (document.querySelector(`link[data-lp-asset="${href}"]`)) {
-        return Promise.resolve();
-    }
-
-    return new Promise((resolve, reject) => {
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = href;
-        link.dataset.lpAsset = href;
-        link.onload = () => resolve();
-        link.onerror = () => reject(new Error(`Failed to load ${href}`));
-        document.head.appendChild(link);
-    });
-}
 
 function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -62,10 +48,7 @@ export default function Lp() {
 
         (async () => {
             try {
-                await Promise.all([
-                    loadStylesheet('/assets/lp/css/fonts.css'),
-                    loadStylesheet('/assets/lp/css/styles.css'),
-                ]);
+                // Tailwind browser build + theme config (kept as public static assets)
                 await loadScript('/assets/lp/js/tailwind.js');
                 await loadScript('/assets/lp/js/tailwind-config.js');
                 if (cancelled) return;
