@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import '@/assets/lp/lp-tailwind.css';
 import '@/assets/lp/fonts.css';
 import '@/assets/lp/styles.css';
@@ -17,6 +17,58 @@ const roleLabels = {
   reader: 'Joining as: Reader',
   both: 'Joining as: Writer & Reader',
 };
+
+const featureTabs = [
+  ['all', 'All Features'],
+  ['writers', 'For Writers'],
+  ['readers', 'For Readers'],
+];
+
+const featureCards = [
+  {
+    category: 'writers',
+    icon: '📝',
+    iconClass: 'bg-indigo-500/15 text-indigo-400',
+    title: 'Co/Script Story Studio',
+    body: 'Develop a story from your initial idea with structured tools and optional AI assistance for grammar and pacing—keeping your unique voice front and center.',
+  },
+  {
+    category: 'writers',
+    icon: '🎨',
+    iconClass: 'bg-amber-500/15 text-amber-400',
+    title: 'Co/Create Multimedia Program',
+    body: 'Connect with artists, musicians, and designers to expand your written chapters into a richer, multimedia storytelling experience.',
+  },
+  {
+    category: 'readers',
+    icon: '⚡',
+    iconClass: 'bg-purple-500/15 text-purple-400',
+    title: 'Custom Prompt Generator',
+    body: 'Craving a specific mood, scenario, or twist? Describe what you want to explore and generate custom story prompts on demand.',
+  },
+  {
+    category: 'writers',
+    icon: '🏆',
+    iconClass: 'bg-emerald-500/15 text-emerald-400',
+    title: 'Writing Contests & Discovery',
+    body: 'New and established writers can enter platform contests to showcase their stories organically—without relying on pay-to-play algorithms.',
+    badge: 'Coming Soon',
+  },
+  {
+    category: 'readers',
+    icon: '💬',
+    iconClass: 'bg-pink-500/15 text-pink-400',
+    title: 'Interactive Reimagined Stories',
+    body: 'Readers don’t just scroll silently—follow your favorite authors, join ongoing story conversations, and help shape tales as they unfold.',
+  },
+  {
+    category: 'writers',
+    icon: '💎',
+    iconClass: 'bg-sky-500/15 text-sky-400',
+    title: 'Built-In Monetization Paths',
+    body: 'Grow your audience with built-in social tools and unlock creator revenue opportunities through subscriptions.',
+  },
+];
 
 function buildAuthUrl(path, role) {
   const url = new URL(path, window.location.origin);
@@ -40,6 +92,13 @@ export default function Lp() {
 
   const loginUrl = useMemo(() => buildAuthUrl('/login', selectedRole), [selectedRole]);
   const signupUrl = useMemo(() => buildAuthUrl('/register', selectedRole), [selectedRole]);
+  const visibleFeatures = useMemo(
+    () =>
+      featureFilter === 'all'
+        ? featureCards
+        : featureCards.filter((card) => card.category === featureFilter),
+    [featureFilter],
+  );
 
   const openSignupModal = () => setModalOpen(true);
   const closeSignupModal = () => setModalOpen(false);
@@ -97,11 +156,20 @@ export default function Lp() {
     return () => window.removeEventListener('resize', onResize);
   }, [selectedRole, featureFilter, modalOpen]);
 
+  // React re-renders replace className and would wipe observer-added `is-visible`.
+  // Persist with data-revealed, then restore after each paint.
+  useLayoutEffect(() => {
+    document.querySelectorAll('#lp-page .reveal[data-revealed="1"]').forEach((el) => {
+      el.classList.add('is-visible');
+    });
+  });
+
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
+            entry.target.dataset.revealed = '1';
             entry.target.classList.add('is-visible');
             observer.unobserve(entry.target);
           }
@@ -109,9 +177,15 @@ export default function Lp() {
       },
       { threshold: 0.12 },
     );
-    document.querySelectorAll('#lp-page .reveal').forEach((el) => observer.observe(el));
+    document.querySelectorAll('#lp-page .reveal').forEach((el) => {
+      if (el.dataset.revealed === '1') {
+        el.classList.add('is-visible');
+        return;
+      }
+      observer.observe(el);
+    });
     return () => observer.disconnect();
-  }, []);
+  }, [featureFilter, selectedRole, modalOpen]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -391,11 +465,7 @@ export default function Lp() {
       <div className="flex justify-center mb-10 reveal">
         <div className="tab-track inline-grid grid-cols-3 bg-vault-900 border border-white/10 rounded-xl p-1 shadow-lg" id="feature-tabs">
           <div className="tab-pill" style={featurePillStyle} />
-          {[
-            ['all', 'All Features'],
-            ['writers', 'For Writers'],
-            ['readers', 'For Readers'],
-          ].map(([key, label]) => (
+          {featureTabs.map(([key, label]) => (
             <button
               key={key}
               type="button"
@@ -410,54 +480,25 @@ export default function Lp() {
       </div>
 
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6" id="feature-grid">
-        <div data-category="writers" className={`feature-card reveal ${featureFilter === 'all' || featureFilter === 'writers' ? '' : 'hidden'} bg-vault-900 border border-white/10 rounded-2xl p-6 hover:border-indigo-500/50 hover:-translate-y-1 transition duration-300`}>
-          <div className="w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center text-xl mb-4">📝</div>
-          <h3 className="text-lg font-bold text-white mb-2">Co/Script Story Studio</h3>
-          <p className="text-sm text-slate-300 leading-relaxed">
-            Develop a story from your initial idea with structured tools and optional AI assistance for grammar and pacing—keeping your unique voice front and center.
-          </p>
-        </div>
-
-        <div data-category="writers" className={`feature-card reveal ${featureFilter === 'all' || featureFilter === 'writers' ? '' : 'hidden'} bg-vault-900 border border-white/10 rounded-2xl p-6 hover:border-indigo-500/50 hover:-translate-y-1 transition duration-300`}>
-          <div className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center text-xl mb-4">🎨</div>
-          <h3 className="text-lg font-bold text-white mb-2">Co/Create Multimedia Program</h3>
-          <p className="text-sm text-slate-300 leading-relaxed">
-            Connect with artists, musicians, and designers to expand your written chapters into a richer, multimedia storytelling experience.
-          </p>
-        </div>
-
-        <div data-category="readers" className={`feature-card reveal ${featureFilter === 'all' || featureFilter === 'readers' ? '' : 'hidden'} bg-vault-900 border border-white/10 rounded-2xl p-6 hover:border-indigo-500/50 hover:-translate-y-1 transition duration-300`}>
-          <div className="w-11 h-11 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center text-xl mb-4">⚡</div>
-          <h3 className="text-lg font-bold text-white mb-2">Custom Prompt Generator</h3>
-          <p className="text-sm text-slate-300 leading-relaxed">
-            Craving a specific mood, scenario, or twist? Describe what you want to explore and generate custom story prompts on demand.
-          </p>
-        </div>
-
-        <div data-category="writers" className={`feature-card reveal ${featureFilter === 'all' || featureFilter === 'writers' ? '' : 'hidden'} relative bg-vault-900 border border-white/10 rounded-2xl p-6 hover:border-indigo-500/50 hover:-translate-y-1 transition duration-300`}>
-          <span className="absolute top-4 right-4 rounded-full bg-amber-500 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-950">Coming Soon</span>
-          <div className="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-xl mb-4">🏆</div>
-          <h3 className="text-lg font-bold text-white mb-2">Writing Contests &amp; Discovery</h3>
-          <p className="text-sm text-slate-300 leading-relaxed">
-            New and established writers can enter platform contests to showcase their stories organically—without relying on pay-to-play algorithms.
-          </p>
-        </div>
-
-        <div data-category="readers" className={`feature-card reveal ${featureFilter === 'all' || featureFilter === 'readers' ? '' : 'hidden'} bg-vault-900 border border-white/10 rounded-2xl p-6 hover:border-indigo-500/50 hover:-translate-y-1 transition duration-300`}>
-          <div className="w-11 h-11 rounded-xl bg-pink-500/15 text-pink-400 flex items-center justify-center text-xl mb-4">💬</div>
-          <h3 className="text-lg font-bold text-white mb-2">Interactive Reimagined Stories</h3>
-          <p className="text-sm text-slate-300 leading-relaxed">
-            Readers don’t just scroll silently—follow your favorite authors, join ongoing story conversations, and help shape tales as they unfold.
-          </p>
-        </div>
-
-        <div data-category="writers" className={`feature-card reveal ${featureFilter === 'all' || featureFilter === 'writers' ? '' : 'hidden'} bg-vault-900 border border-white/10 rounded-2xl p-6 hover:border-indigo-500/50 hover:-translate-y-1 transition duration-300`}>
-          <div className="w-11 h-11 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center text-xl mb-4">💎</div>
-          <h3 className="text-lg font-bold text-white mb-2">Built-In Monetization Paths</h3>
-          <p className="text-sm text-slate-300 leading-relaxed">
-            Grow your audience with built-in social tools and unlock creator revenue opportunities through subscriptions.
-          </p>
-        </div>
+        {visibleFeatures.map((card, index) => (
+          <div
+            key={`${featureFilter}-${card.title}`}
+            data-category={card.category}
+            className={`feature-card card-pop relative bg-vault-900 border border-white/10 rounded-2xl p-6 hover:border-indigo-500/50 hover:-translate-y-1 transition duration-300`}
+            style={{ animationDelay: `${index * 60}ms` }}
+          >
+            {card.badge ? (
+              <span className="absolute top-4 right-4 rounded-full bg-amber-500 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-950">
+                {card.badge}
+              </span>
+            ) : null}
+            <div className={`w-11 h-11 rounded-xl ${card.iconClass} flex items-center justify-center text-xl mb-4`}>
+              {card.icon}
+            </div>
+            <h3 className="text-lg font-bold text-white mb-2">{card.title}</h3>
+            <p className="text-sm text-slate-300 leading-relaxed">{card.body}</p>
+          </div>
+        ))}
       </div>
     </div>
   </section>
