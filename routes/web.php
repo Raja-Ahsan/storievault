@@ -62,6 +62,10 @@ Route::get('/robots.txt', function () {
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/from-the-vault', [HomeController::class, 'fromTheVault'])->name('from-the-vault');
 
+Route::get('/lp', function () {
+    return Inertia::render('Lp');
+})->name('lp');
+
 Route::get('/blog', [BlogController::class, 'index'])->name('blog.index');
 Route::get('/blog/{slug}', [BlogController::class, 'show'])->name('blog.show');
 // google auth 
