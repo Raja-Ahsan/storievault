@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@theme {
+  --color-vault-950: #0b102d;
+  --color-vault-900: #111735;
+  --color-vault-800: #20264a;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Playfair Display", ui-serif, Georgia, serif;
+}
